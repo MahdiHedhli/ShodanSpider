@@ -1,109 +1,72 @@
+# ShodanSpider v3 (local fork)
 
-# ShodanSpider v2
+This fork is a passive IP exporter for Shodan. It never connects to returned
+hosts.
 
-**ShodanSpider v2** is an advanced, powerful, and easy-to-use tool for interacting with Shodan's vast database of internet-connected devices. Ideal for cybersecurity researchers, penetration testers, and bug hunters, this tool allows users to search and analyze devices on the internet with enhanced capabilities. The tool can be used both with and without a Shodan API key for basic or premium results, making it versatile for all users.
+It has two modes:
 
-## Features
+- `facet` parses the anonymous facet page's displayed IP labels. It is limited
+  to the one page Shodan exposes there.
+- `api` uses Shodan's official host-search API and supports bounded pagination
+  when an API key is available.
 
-- **Free and Open Source**: No API key required for basic use, with limited results. You can still perform Shodan searches for free but can upgrade to the full version using your Shodan API key for enhanced results.
-- **Enhanced Search with API Key**: Input your Shodan API key for premium access and more detailed results, including advanced filtering and additional information.
-- **Customizable Output**: Save search results to an output file and use them for later analysis. You can specify the file name to store results in a variety of formats.
-- **Efficient and Fast**: Search Shodan for specific devices, vulnerabilities (CVE), and more, all while optimizing the search speed with timeouts and custom parameters.
-- **Multiple Search Options**: Search for general queries, CVEs, and specific device types, making it perfect for bug hunting and vulnerability research.
+## Requirements
 
-## Installation
+- Python 3.10+
+- `bash` for the wrapper
+- Network access to Shodan
+- An API key only for `--mode api`
 
-### Prerequisites
+## Anonymous facet mode
 
-To run ShodanSpider, ensure that the following are installed:
+```bash
+chmod +x shodanspider.sh
+./shodanspider.sh -q "product:Ollama port:11434" -o ollama-facet.txt
+./shodanspider.sh -q "product:Ollama port:11434" --format json -o ollama-facet.json
+```
 
-- **bash** (for running the script)
-- **curl** (for making HTTP requests)
-- **jq** (for query encoding)
-- **Optional**: A Shodan API key for enhanced results
+The facet endpoint currently ignores `page=2`, so `--max-pages` does not create
+pagination in this mode. The tool reports that rather than returning repeated
+data. The parser reads rendered `<strong>` labels, avoiding the original
+script's false IPs created by `%22` inside encoded links.
 
-### Steps to Install
+The normal `/search?query=...&page=N` URL is a separate authenticated search
+surface. Without an account/session it returns a login gate rather than the
+requested page, so this fork does not pretend that appending `page=N` bypasses
+Shodan access controls.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/shubhamrooter/ShodanSpider.git
-   ```
+## Official API pagination
 
-2. Navigate to the project directory:
-   ```bash
-   cd ShodanSpider
-   ```
+```bash
+export SHODAN_API_KEY="..."
+./shodanspider.sh \
+  --mode api \
+  -q "product:Ollama port:11434" \
+  --max-pages 5 \
+  --delay 2 \
+  -o ollama-api.txt
+```
 
-3. Give execute permission to the script:
-   ```bash
-   chmod +x shodanspider
-   ```
+API pagination consumes Shodan query credits. `--max-pages` is intentionally
+bounded and defaults to one page. Pages are deduplicated, and pagination stops
+on an empty, short, or repeated page.
 
-4. Optionally, make the script executable globally (optional):
-   ```bash
-   sudo cp shodanspider.sh /usr/local/bin/shodanspider
-   ```
+Supported output formats are `text`, `json`, and `csv`.
 
-## Usage
+## Tests
 
-Once installed, you can use **ShodanSpider v2** directly from the terminal with various options for flexible search and output control.
+```bash
+python3 -m unittest -v
+```
 
-### Options
+The tests are offline and cover encoded-link parsing, public-IP filtering,
+integer API addresses, deduplication, short-page termination, and repeated-page
+termination.
 
-- `-q <query>`: Perform a Shodan search with a specific query (e.g., `apache`, `ssl`, `cve-2021-34473`, etc.).
-- `-cve <cve-id>`: Search for a specific CVE (e.g., `cve-2021-34473`).
-- `-o <output_file>`: Save the search results to a specified output file. If not provided, the results will be displayed on the terminal.
-- `-h`: Display the help menu and available options.
+## Scope
 
-### Example Commands
+Use this only for passive index research within Shodan's terms and your account
+permissions. It does not perform network scans, service probes, exploitation,
+or inference requests against returned hosts.
 
-- **Search for 'apache' on Shodan without an API key**:
-  ```bash
-  ./shodanspider.sh -q "apache"
-  ```
-
-- **Search for a CVE (e.g., `cve-2021-34473`)**:
-  ```bash
-  ./shodanspider.sh -cve "cve-2021-34473"
-  ```
-
-- **Search for 'apache' and save results to a file**:
-  ```bash
-  ./shodanspider -q "apache" -o "results.txt"
-  ```
-
-
-- **Search for a specific CVE and save to a file**:
-  ```bash
-  ./shodanspider -cve "cve-2021-34473" -o "cve_results.txt"
-  ```
-  ![image](https://github.com/user-attachments/assets/3792c18e-1650-4ee6-9a0f-37cd2a190ec2)
-
-
-## Contributing
-
-Contributions are welcome! If you want to contribute to ShodanSpider's development, feel free to fork the repository, make your changes, and submit a pull request.
-
-### How to Contribute
-
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature-branch`).
-3. Make your changes.
-4. Commit your changes (`git commit -am 'Add new feature'`).
-5. Push to your fork (`git push origin feature-branch`).
-6. Submit a pull request.
-
-## License
-
-This tool is open-source and available under the MIT License. See the [LICENSE](LICENSE) file for more information.
-
-## Contact
-
-For any questions or support, you can contact me at:
-
-- **Email**: info@shubhamrooter.com
-- **GitHub**: [ShubhamTiwari](https://github.com/shubhamrooter)
-
-## Disclaimer
-
-**ShodanSpider v2** is intended for educational, research, and ethical use only. Unauthorized scanning and accessing systems without proper consent may violate legal regulations. Use this tool responsibly and at your own risk.
+The original project is MIT licensed; see [LICENSE](LICENSE).
